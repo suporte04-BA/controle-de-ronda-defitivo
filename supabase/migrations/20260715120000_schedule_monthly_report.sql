@@ -1,0 +1,2 @@
+-- Relatório mensal: agora agendado via pg_cron (migration 20260728000000).
+-- GitHub Actions faz SÓ keep-alive pra banco não pausar.

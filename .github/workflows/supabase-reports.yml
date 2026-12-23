@@ -1,0 +1,21 @@
+name: Keep-Alive Supabase
+
+on:
+  schedule:
+    # Keep-alive: 06:00 UTC = 02:00 Manaus, todos os dias
+    # Previne que o banco free pause após 7 dias sem tráfego
+    - cron: '0 6 * * *'
+
+env:
+  SUPABASE_URL: https://rdmbayprbfqbjhfqcasp.supabase.co
+  SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJkbWJheXByYmZxYmpoZnFjYXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5ODUwNDQsImV4cCI6MjA5NjU2MTA0NH0.GqxQya-VaOwqWM2_MFx4E3nWdzbXHtTlYKonMOw8Q_w
+
+jobs:
+  keep-alive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase Health
+        run: |
+          response=$(curl -s -o /dev/null -w "HTTP %{http_code}" "${{ env.SUPABASE_URL }}/functions/v1/health")
+          echo "Health check: $response"
+          echo "$response" | grep -q "200" && echo "OK" || (echo "FALHOU" && exit 1)

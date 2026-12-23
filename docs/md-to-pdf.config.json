@@ -1,0 +1,14 @@
+{
+  "pdf_options": {
+    "format": "A4",
+    "margin": {
+      "top": "0mm",
+      "bottom": "0mm",
+      "left": "0mm",
+      "right": "0mm"
+    },
+    "printBackground": true
+  },
+  "stylesheet": "docs/style.css",
+  "document_title": "Manual Tecnico — Controle de Ronda BA Eletrica"
+}

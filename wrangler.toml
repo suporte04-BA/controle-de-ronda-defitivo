@@ -1,0 +1,21 @@
+"$schema" = "node_modules/wrangler/config-schema.json"
+name = "controle-ronda"
+compatibility_date = "2026-05-20"
+compatibility_flags = ["nodejs_compat"]
+main = "@tanstack/react-start/server-entry"
+
+[observability]
+enabled = true
+
+# Variaveis de ambiente - NAO colocar secrets aqui!
+# Secrets devem ser configurados via: wrangler secret put <KEY>
+# (EVOLUTION_API_KEY e SUPABASE_SERVICE_ROLE_KEY existem apenas como secrets no Worker)
+#
+# IMPORTANTE: este arquivo e a CONFIGURACAO DE ENTRADA do plugin @cloudflare/vite-plugin.
+# O deploy DEVE usar o config gerado pelo build:
+#   npm run deploy   ->   vite build && wrangler deploy --config dist/server/wrangler.json
+# Esse config gerado aponta main=dist/server/index.js e assets=dist/client.
+[vars]
+SUPABASE_PROJECT_ID = "rdmbayprbfqbjhfqcasp"
+SUPABASE_URL = "https://rdmbayprbfqbjhfqcasp.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJkbWJheXByYmZxYmpoZnFjYXNwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5ODUwNDQsImV4cCI6MjA5NjU2MTA0NH0.GqxQya-VaOwqWM2_MFx4E3nWdzbXHtTlYKonMOw8Q_w"

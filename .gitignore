@@ -1,0 +1,126 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+.output
+.vinxi
+.tanstack/**
+.nitro
+*.local
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Wrangler / Cloudflare
+.wrangler/
+.dev.vars
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+supabase/.temp/
+
+# Vercel
+.vercel/
+
+# Sensitive credentials
+API_KEYS.md
+*.pem
+*.key
+COMMIT_MSG.txt
+
+# Test/debug files
+test_*.json
+test_*.html
+base64_raw.txt
+comprovante_teste.txt
+tunnel_*.txt
+qr_whatsapp.*
+qr.js
+refresh_qr.ps1
+CRON_SQL_PRONTO.sql
+TRANSOBRA_INFO_COMPLETA.txt
+
+# Lovable
+.lovable/
+
+# ---------------------------------------------------------------------------
+# Arquivos auxiliares locais — NÃO fazem parte do projeto (não commitar)
+# ---------------------------------------------------------------------------
+
+# Python
+*.py
+__pycache__/
+*.py[cod]
+
+# Transcrições / legendas / mídia baixada localmente
+window_transcripts/
+_review_chunks/
+*.cmt.xml
+*.mp4
+
+# Saídas de scripts de análise e depuração
+_*.py
+_*.json
+_*.txt
+_*.html
+_*.ps1
+_*.log
+audit_vad_report.json
+rebuild_report.json
+relatorio.json
+repair_windows.json
+build_errors.txt
+download_stderr.txt
+gcc_*.txt
+transcricao_*.txt
+glossario_*.md
+*.err
+
+# Páginas salvas de web scraping
+*_page.html
+*_selenium.html
+*_full.html
+anime*.html
+mega*.html
+zoko*.html
+CV - *.html
+Resume - *.html
+
+# Downloads / utilitários avulsos
+baixar_*.bat
+extrair_*.bat
+*_download.bat
+fix_errors.ps1
+*_screenshot.png
+
+# Configuração de ferramentas locais
+opencode.json
+
+# Bancos H2 locais
+*.mv.db
+*.lock.db
+
+# Builds e dados locais do legado (nao versionar no repositorio definitivo)
+backend/target/
+data/
+supabase/.temp/
+*.jar
+*.pdf
