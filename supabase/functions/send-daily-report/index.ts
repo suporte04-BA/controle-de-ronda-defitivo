@@ -1147,7 +1147,15 @@ Deno.serve(async (req) => {
     const setorLabel = SETORES.length === 1 ? SETORES[0].titulo : undefined;
     const html = buildEmailHtml(periodo, totalRegistros, ciclos, ag, setorLabel);
 
-    const subjectSuffix = setorLabel ? ` — ${setorLabel}` : "";
+    // Assunto no molde oficial:
+    //  CD   -> BA Elétrica — Relatório de Ronda — BA ELÉTRICA CD - ( CD - GUARDAS)
+    //  LOJA -> BA Elétrica — Relatório de Ronda — BA ELÉTRICA LOJA - ( LOJA - GUARDAS)
+    //  Geral-> BA Elétrica — Relatório de Ronda — Geral (CD + LOJA)
+    const subjectSuffix = setorLabel
+      ? ` — ${setorLabel}`
+      : ` — Geral (${["CD", "LOJA"]
+          .filter((k) => SETORES.some((s) => s.key === k))
+          .join(" + ")})`;
     console.log(`[main] sending email to ${recipients.length} recipients, ${attachments.length} attachments`);
 
     let result;
@@ -1156,7 +1164,7 @@ Deno.serve(async (req) => {
       try {
         result = await sendResend(
           recipients,
-          `BA Elétrica — Relatório de Ronda${subjectSuffix} (${periodo})`,
+          `BA Elétrica — Relatório de Ronda${subjectSuffix}`,
           html,
           attachments,
         );

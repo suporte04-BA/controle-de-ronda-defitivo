@@ -153,7 +153,7 @@ function sendReport(setor, periodoParam) {
 
   var html = buildEmailHtml(win.periodo, setorRows.length, ciclos, agentesCount, setorLabel, setor);
 
-  var subject = "BA Elétrica — Relatório de Ronda (" + setor + ") (" + win.periodo + ")";
+  var subject = "BA Elétrica — Relatório de Ronda — BA ELÉTRICA " + setor + " - ( " + (setor === "CD" ? "CD" : "LOJA") + " - GUARDAS)";
   var allAttachments = [pdfBlob].concat(jpgAttachments);
 
   var result = null;

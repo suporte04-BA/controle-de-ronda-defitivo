@@ -190,6 +190,18 @@ Migration aplicada: `supabase/migrations/20261223120000_gestor_setores_e_rondas.
 período `22/12 07:00 a 23/12 06:59 (America/Manaus)`, 30 registros,
 enviado via Resend (`01a2a37a-fb6e-7735-918f-bdfd00883b48`) aos **6 gestores**, `delivered`.
 
+### Assuntos padronizados dos e-mails (testados em 23/12/2026)
+
+| Relatório | Assunto | ID Resend |
+|---|---|---|
+| CD | `BA Elétrica — Relatório de Ronda — BA ELÉTRICA CD - ( CD - GUARDAS)` | `01a2a3a6-6c88-7bff-8578-e2953fdcb425` |
+| LOJA | `BA Elétrica — Relatório de Ronda — BA ELÉTRICA LOJA - ( LOJA - GUARDAS)` | `01a2a3a7-7bf6-77d3-8f00-4adfa8858513` |
+| Geral (CD + LOJA) | `BA Elétrica — Relatório de Ronda — Geral (CD + LOJA)` | `01a2a3a8-890c-73bb-beb3-5fdaff2fe913` |
+
+Os três foram enviados apenas para `suporte04@baeletrica.com.br` (teste isolado) e
+retornaram `delivered`. O e-mail geral anexa `Relatorio_CD_GUARDAS.pdf` e
+`Relatorio_LOJA_GUARDAS.pdf`. O fallback Google Apps Script (`Code.gs`) usa o mesmo molde.
+
 ---
 
 ## 7b. Limpeza realizada neste repositório definitivo
