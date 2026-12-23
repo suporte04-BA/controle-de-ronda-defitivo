@@ -87,8 +87,8 @@ npm run deploy             # vite build && wrangler deploy --config dist/server/
 > motivou o rollback de 07/10/2026).
 
 ### CI/CD
-- Push em `main` → `.github/workflows/deploy.yml` (requer `secrets.CLOUDFLARE_API_TOKEN`).
-- Cron diário 06:00 UTC → `.github/workflows/supabase-reports.yml` (keep-alive do projeto free).
+- O deploy automático para Cloudflare Workers foi **removido** (23/12/2026) a pedido — a empresa está saindo do Cloudflare. O deploy, quando necessário, é manual: `npm run deploy`.
+- Cron diário 06:00 UTC → `.github/workflows/supabase-reports.yml` (keep-alive do projeto Supabase free, mantido enquanto o Supabase estiver ativo).
 
 ### Rollback
 No painel Cloudflare ou via API, ativar a versão `54e0bd3b-bc7e-4acc-99a7-580e05a348af`

@@ -202,6 +202,10 @@ Os três foram enviados apenas para `suporte04@baeletrica.com.br` (teste isolado
 retornaram `delivered`. O e-mail geral anexa `Relatorio_CD_GUARDAS.pdf` e
 `Relatorio_LOJA_GUARDAS.pdf`. O fallback Google Apps Script (`Code.gs`) usa o mesmo molde.
 
+### Deploy no Cloudflare removido (23/12/2026)
+A pedido do cliente (saída do Cloudflare), o workflow `.github/workflows/deploy.yml` foi
+excluído. O deploy, se necessário, passa a ser manual (`npm run deploy`).
+
 ---
 
 ## 7b. Limpeza realizada neste repositório definitivo
