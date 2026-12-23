@@ -149,7 +149,7 @@ function BaterPonto() {
   const confirmarObs = async (enviar: boolean) => {
     if (!pendingFoto || uploadingRef.current) return;
     uploadingRef.current = true;
-    const ok = await salvarRegistro(pendingFoto, enviar ? obsText.trim() : null);
+    const ok = await salvarRegistro(pendingFoto, enviar ? obsText.trim() : undefined);
     uploadingRef.current = false;
     if (!ok) return;
     toast.success(

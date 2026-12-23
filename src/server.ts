@@ -55,7 +55,7 @@ export default {
       const response = await handler.fetch(request, env, ctx);
       return withCacheHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
-      console.error("[WORKER ERROR]", error?.message, error?.stack);
+      console.error("[WORKER ERROR]", (error as any)?.message, (error as any)?.stack);
       return new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },

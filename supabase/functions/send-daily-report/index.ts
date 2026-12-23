@@ -806,6 +806,15 @@ interface Ronda {
   observacoes: string | null;
 }
 
+// Encerramento automático às 07:00 (America/Manaus), mesmo horário do envio do relatório diário.
+function autoCloseCutoffIso(inicio: string): string {
+  const local = toManaus(new Date(inicio));
+  const cutoff = new Date(local);
+  cutoff.setUTCHours(7, 0, 0, 0);
+  if (cutoff.getTime() <= local.getTime()) cutoff.setUTCDate(cutoff.getUTCDate() + 1);
+  return new Date(cutoff.getTime() - MANAUS_OFFSET_MS).toISOString();
+}
+
 // Agrupa os registros planos em rondas (ciclo: check_in ... check_out_2).
 function reconstructRondas(rows: any[]): Ronda[] {
   const porUser = new Map<string, any[]>();
@@ -825,13 +834,18 @@ function reconstructRondas(rows: any[]): Ronda[] {
       if (ciclo.length === 0) return;
       const checkIn = ciclo[0];
       const checkOut = ciclo[ciclo.length - 1];
+      const isCompleta = checkOut.tipo_acao === "check_out_2";
+      const cutoff = autoCloseCutoffIso(checkIn.horario_acao);
+      const autoEncerrada = !isCompleta && Date.now() >= new Date(cutoff).getTime();
+      const baseObs = isCompleta ? (checkOut.observacoes ?? null) : null;
+      const autoObs = autoEncerrada ? "[Encerrada automaticamente às 07:00]" : null;
       rondas.push({
         id: checkOut.id,
         user_id: userId,
         nome,
         setor,
         inicio: checkIn.horario_acao,
-        fim: checkOut.horario_acao,
+        fim: isCompleta ? checkOut.horario_acao : (autoEncerrada ? cutoff : checkOut.horario_acao),
         passos: ciclo.map((c) => ({
           id: c.id,
           tipo: c.tipo_acao,
@@ -839,7 +853,7 @@ function reconstructRondas(rows: any[]): Ronda[] {
           horario_foto: c.horario_foto,
           foto_url: c.foto_url,
         })),
-        observacoes: checkOut.observacoes ?? null,
+        observacoes: [baseObs, autoObs].filter(Boolean).join(" ") || null,
       });
       ciclo = [];
     };

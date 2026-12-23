@@ -20,6 +20,8 @@ import {
   CICLO_RONDA,
   nowManaus,
   toManausISO,
+  autoCloseCutoffManaus,
+  isAutoClosed,
 } from "@/lib/timezone";
 import { Preset, rangeFromPreset, toInput } from "@/lib/date-filters";
 import { toast } from "sonner";
@@ -37,6 +39,9 @@ export const Route = createFileRoute("/admin/relatorio-ronda")({
   component: RelatorioRonda,
 });
 
+/** Limite de rondas exibidas (mais recentes), preservando o histórico completo no banco. */
+const MAX_RONDAS = 1000;
+
 interface RondaCard {
   cycleKey: string;
   user_id: string;
@@ -46,12 +51,14 @@ interface RondaCard {
   inicio: string;
   fim: string | null;
   status: "andamento" | "finalizado";
+  autoEncerrada: boolean;
   passosCount: number;
   observacoes: string | null;
 }
 
 function RelatorioRonda() {
   const [items, setItems] = useState<RondaCard[]>([]);
+  const [totalRondas, setTotalRondas] = useState(0);
   const [loading, setLoading] = useState(true);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [preset, setPreset] = useState<Preset>("hoje");
@@ -74,7 +81,7 @@ function RelatorioRonda() {
       if (ate) regsQuery = regsQuery.lte("horario_acao", toManausISO(ate, "23:59:59"));
 
       const [{ data: regs }, { data: profs }, { data: sets }] = await Promise.all([
-        regsQuery.range(0, 49999),
+        regsQuery.range(0, 99999),
         supabase.from("profiles").select("id,nome,setor_id"),
         supabase.from("setores").select("id,nome"),
       ]);
@@ -101,7 +108,10 @@ function RelatorioRonda() {
           const checkIn = ciclo[0];
           const last = ciclo[ciclo.length - 1];
           const lastTipo = String(last.tipo_acao);
-          const isFinished = lastTipo === "check_out_2";
+          const auto = lastTipo !== "check_out_2" && isAutoClosed(checkIn.horario_acao);
+          const isFinished = lastTipo === "check_out_2" || auto;
+          const baseObs = isFinished ? (last.observacoes ?? null) : null;
+          const autoObs = auto ? "[Encerrada automaticamente às 07:00]" : null;
           rondas.push({
             cycleKey: `${userId}_${checkIn.horario_acao}`,
             user_id: userId,
@@ -109,10 +119,13 @@ function RelatorioRonda() {
             setor,
             setor_id: p?.setor_id ?? null,
             inicio: checkIn.horario_acao,
-            fim: isFinished ? last.horario_acao : null,
+            fim: isFinished
+              ? (lastTipo === "check_out_2" ? last.horario_acao : autoCloseCutoffManaus(checkIn.horario_acao).toISOString())
+              : null,
             status: isFinished ? "finalizado" : "andamento",
+            autoEncerrada: auto,
             passosCount: ciclo.length,
-            observacoes: isFinished ? (last.observacoes ?? null) : null,
+            observacoes: [baseObs, autoObs].filter(Boolean).join(" ") || null,
           });
           ciclo = [];
         };
@@ -137,7 +150,8 @@ function RelatorioRonda() {
       rondas.sort(
         (a, b) => new Date(b.inicio).getTime() - new Date(a.inicio).getTime(),
       );
-      setItems(rondas);
+      setTotalRondas(rondas.length);
+      setItems(rondas.slice(0, MAX_RONDAS));
     } catch (e: any) {
       toast.error(`Erro ao carregar rondas: ${e?.message ?? "desconhecido"}`);
     } finally {
@@ -364,6 +378,9 @@ function RelatorioRonda() {
         <div className="flex items-center gap-2 text-xs text-muted-foreground justify-center">
           <FileText className="w-3.5 h-3.5" />
           {filtered.length} de {items.length} ronda(s)
+          {totalRondas > MAX_RONDAS
+            ? ` · exibindo as ${MAX_RONDAS} mais recentes de ${totalRondas} (histórico preservado)`
+            : ""}
         </div>
       )}
 
@@ -439,6 +456,11 @@ function RondaCardItem({
             <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
           )}
           {isAndamento ? "Em Andamento" : "Finalizado"}
+          {card.autoEncerrada && (
+            <span className="text-[10px] font-normal normal-case text-amber-600 ml-1">
+              (auto 07:00)
+            </span>
+          )}
         </span>
         <button
           onClick={(e) => {

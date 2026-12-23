@@ -168,7 +168,31 @@ Migrações incluem RLS, Security Advisor fixes (20260818*), `pg_cron` para rela
 
 ---
 
-## 7. Limpeza realizada neste repositório definitivo
+## 7. Auditoria de regras de negócio e correções (2026‑12‑23)
+
+Revisão profunda de cadastro, setores, relatório de ronda, encerramento e destinatários de e-mail:
+
+| Regra | Antes | Depois (corrigido e testado) |
+|---|---|---|
+| Setor no cadastro | Opcional (`— Sem setor —`) | **Obrigatório** no formulário, no `adminCreateUser` e em trigger `trg_profiles_setor_gestor` |
+| Setores visíveis/atribuíveis a gestores | Todos os 6 (incluindo GESTOR e DEPARTAMENTO TI) | **Somente `CD - GUARDAS` e `LOJA - GUARDAS`**; gestor não cria/altera setores GESTOR/TI nem promove admins (apenas `suporte04@baeletrica.com.br`) |
+| Perfil de novos usuários | Implícito (trigger) | **Sempre `Funcionário` (`user`)**, `email_confirm: true` (ativação imediata), foto opcional agora realmente enviada ao bucket `avatars` |
+| Senhas em texto no client | `BULK_USERS` com 11 senhas (inclusive 4 admins) no bundle JS | **Removidas**; criação em lote e `adminBulkCreateUsers` eliminados |
+| Ronda "Em Andamento" travada | Qualquer `check_in` sem `check_out_2` ficava aberto para sempre | **Encerramento automático no primeiro 07:00 America/Manaus** após o início (= 11:00 UTC, janela do relatório diário). Sem fabricar `check_out_2`: status efetivo calculado no app, nas Edge Functions e na view `public.rondas_status`. Em 23/12: **657 finalizadas + 6 auto‑encerradas + 0 em aberto** (total 663 ciclos) |
+| Limite de rondas | Consulta `.range(0, 49999)` sem limite de cards | `MAX_RONDAS = 1000` (mais recentes), histórico preservado no banco, **nenhuma exclusão automática** ao abrir nova ronda |
+| Destinatários | Diário: admins em setores `GESTOR*` (6); Mensal: excluía e-mail não corporativo (5, faltava Benjamin Marcos) | **Ambos alinhados**: 6 admins em setores `GESTOR*` (`benjaminmarcos215@gmail.com`, `suporte@`, `edsonfarias@`, `suporte02@`, `ricardogomes@`, `suporte04@`) |
+| TypeScript / build | 5 erros `tsc --noEmit` | **`tsc --noEmit` e `vite build` limpos** |
+
+Migration aplicada: `supabase/migrations/20261223120000_gestor_setores_e_rondas.sql`
+(também incluída no backup local como `sql/08-regras-gestor-rondas.sql`).
+
+**Teste final:** `send-daily-report` v67 disparado em 23/12/2026 15:17 UTC,
+período `22/12 07:00 a 23/12 06:59 (America/Manaus)`, 30 registros,
+enviado via Resend (`01a2a37a-fb6e-7735-918f-bdfd00883b48`) aos **6 gestores**, `delivered`.
+
+---
+
+## 7b. Limpeza realizada neste repositório definitivo
 
 Removidos do versionamento (presentes no repositório antigo por descuido):
 `backend/target/` (`.class`/`.jar`), `data/*.mv.db`/`*.lock.db`, `supabase/.temp/`,

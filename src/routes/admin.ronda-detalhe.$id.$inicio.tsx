@@ -22,6 +22,8 @@ import {
   formatHora,
   formatManaus,
   TIPO_ACAO_LABEL,
+  isAutoClosed,
+  autoCloseCutoffManaus,
 } from "@/lib/timezone";
 import { getSignedFotoUrl } from "@/lib/storage";
 
@@ -175,12 +177,18 @@ function DetalheRonda() {
 
   const horaInicio = passos[0] ? formatHora(passos[0].horario_acao) : "—";
   const lastPasso = passos.length > 0 ? passos[passos.length - 1] : null;
+  const autoEncerrada =
+    lastPasso?.tipo !== "check_out_2" &&
+    !!passos[0] &&
+    isAutoClosed(passos[0].horario_acao);
+  const isCompleta = lastPasso?.tipo === "check_out_2" || autoEncerrada;
   const horaFim =
     lastPasso?.tipo === "check_out_2"
       ? formatHora(lastPasso.horario_acao)
-      : "Em andamento";
+      : autoEncerrada
+        ? `${formatHora(autoCloseCutoffManaus(passos[0].horario_acao))} (auto)`
+        : "Em andamento";
   const dataRef = passos[0] ? formatData(passos[0].horario_acao) : "—";
-  const isCompleta = lastPasso?.tipo === "check_out_2";
 
   const gerarPdf = async () => {
     const id = toast.loading("Gerando PDF...");
@@ -476,7 +484,7 @@ function DetalheRonda() {
                     ) : (
                       <CircleDot className="w-3.5 h-3.5 animate-pulse" />
                     )}
-                    {isCompleta ? "Concluída" : "Em Andamento"}
+                    {autoEncerrada ? "Encerrada automaticamente (07:00)" : isCompleta ? "Concluída" : "Em Andamento"}
                   </span>
                 </div>
               </div>
@@ -497,7 +505,7 @@ function DetalheRonda() {
                 <Section title="Dados da Ronda" highlight>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="Data" value={dataRef} />
-                    <Field label="Status" value={isCompleta ? "Concluída" : "Em Andamento"} />
+                    <Field label="Status" value={autoEncerrada ? "Encerrada automaticamente (07:00)" : isCompleta ? "Concluída" : "Em Andamento"} />
                     <Field label="Início" value={horaInicio} mono />
                     <Field label="Fim" value={horaFim} mono />
                   </div>

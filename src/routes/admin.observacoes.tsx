@@ -124,8 +124,8 @@ function Observacoes() {
   const ordenarPassos = (passos: Passo[]) => {
     return [...passos].sort(
       (a, b) => {
-        const orderA = CICLO_RONDA.indexOf(a.tipo);
-        const orderB = CICLO_RONDA.indexOf(b.tipo);
+        const orderA = CICLO_RONDA.indexOf(a.tipo as any);
+        const orderB = CICLO_RONDA.indexOf(b.tipo as any);
         return (orderA === -1 ? 999 : orderA) - (orderB === -1 ? 999 : orderB);
       },
     );

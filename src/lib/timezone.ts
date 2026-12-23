@@ -2,6 +2,10 @@ import { format, toZonedTime } from "date-fns-tz";
 
 export const MANAUS_TZ = "America/Manaus";
 export const MANAUS_UTC_OFFSET = "-04:00";
+export const MANAUS_UTC_OFFSET_MS = -4 * 60 * 60 * 1000;
+
+/** Horário de Manaus em que rondas ainda abertas são encerradas automaticamente (07:00). */
+export const AUTO_CLOSE_HOUR_MANAUS = 7;
 
 export function nowManaus(): Date {
   return toZonedTime(new Date(), MANAUS_TZ);
@@ -31,6 +35,27 @@ export function formatData(date: Date | string): string {
 
 export function isSameDayManaus(a: Date | string, b: Date | string): boolean {
   return formatData(a) === formatData(b);
+}
+
+/**
+ * Primeiro 07:00 (America/Manaus) em ou após o início da ronda.
+ * Rondas que não foram concluídas até esse horário são encerradas automaticamente,
+ * coincidindo com a janela de envio do relatório diário.
+ */
+export function autoCloseCutoffManaus(inicio: Date | string): Date {
+  const d = typeof inicio === "string" ? new Date(inicio) : inicio;
+  const local = toZonedTime(d, MANAUS_TZ);
+  const cutoffLocal = new Date(local);
+  cutoffLocal.setUTCHours(AUTO_CLOSE_HOUR_MANAUS, 0, 0, 0);
+  if (cutoffLocal.getTime() <= local.getTime()) {
+    cutoffLocal.setUTCDate(cutoffLocal.getUTCDate() + 1);
+  }
+  return new Date(cutoffLocal.getTime() - MANAUS_UTC_OFFSET_MS);
+}
+
+/** Verdadeiro quando o horário atual já passou do encerramento automático (07:00 Manaus). */
+export function isAutoClosed(inicio: Date | string, agora: Date = new Date()): boolean {
+  return agora.getTime() >= autoCloseCutoffManaus(inicio).getTime();
 }
 
 // Ordem completa de uma ronda: Início + 8 fotos do meio + Fim
