@@ -11,6 +11,9 @@ echo "== 1/3 build de produção =="
 if [ ! -d node_modules ]; then
   npm ci
 fi
+if [ ! -d server/node_modules ]; then
+  npm ci --prefix server
+fi
 npx vite build
 
 echo "== 2/3 empacotando o projeto =="
@@ -80,14 +83,14 @@ HEADER
 RUN cat /tmp/c* | base64 -d | tar -xz -C /app \
   && rm -f /tmp/c* \
   && test -f /app/dist/server/index.js \
-  && test -f /app/docker/server.mjs
+  && test -f /app/server/server.mjs
 
 EXPOSE 2768
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
   CMD wget -qO- "http://127.0.0.1:${PORT}/" >/dev/null || exit 1
 
-CMD ["node", "docker/server.mjs"]
+CMD ["node", "server/server.mjs"]
 FOOTER
 } > "$DIR/Dockerfile"
 

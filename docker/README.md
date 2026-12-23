@@ -1,13 +1,21 @@
-# Docker — Controle de Ronda
+# Docker — Controle de Ronda (100% local)
 
 Este diretório entrega o projeto inteiro em **um único Dockerfile autocontido**:
-o projeto (código-fonte + build de produção `dist/`) vai **compactado em base64
-dentro do próprio Dockerfile**. Em outro servidor você só precisa transferir o
-`Dockerfile` e rodar o build — não precisa copiar o repositório.
+o projeto (código + build de produção `dist/` + dependências do servidor) vai
+**compactado em base64 dentro do próprio Dockerfile**. Em outro servidor basta
+transferir o `Dockerfile` e rodar o build.
 
-> Não há etapa de `npm install` durante o build do Docker: o `dist/` já vem
-> compilado dentro do arquivo. O build é rápido e não exige internet no servidor
-> de destino (apenas a imagem base `node:22-alpine`).
+O container roda:
+
+- o **frontend + SSR** (TanStack Start, buildado por `vite build`);
+- a **API local** em `/auth/v1`, `/rest/v1` e `/storage/v1` (login JWT, dados e
+  fotos), falando com o **PostgreSQL local** da pasta [`../database`](../database/README.md);
+- as **server functions** do app (criar/editar/excluir usuários, setores, etc.),
+  com as políticas RLS do banco.
+
+> Não usa Supabase nem Cloudflare: tudo no seu servidor.
+> As Edge Functions de relatório por e-mail (`functions/`) ainda não foram portadas
+> para o runtime local — a rota `/functions/v1/*` responde 501 até lá.
 
 ---
 
@@ -15,74 +23,63 @@ dentro do próprio Dockerfile**. Em outro servidor você só precisa transferir 
 
 | Arquivo | Função |
 |---|---|
-| `Dockerfile` | **Gerado** por `build-dockerfile.sh`. Autocontido (~5 MB): imagem `node:22-alpine` + projeto compactado + servidor Node. |
-| `server.mjs` | Servidor HTTP Node: serve `dist/client` (assets) e delega SSR + server functions ao handler `dist/server/index.js`. |
-| `docker-compose.yml` | Sobe o container na porta `2768` lendo `docker/.env`. |
-| `.env.example` | Modelo das variáveis (Supabase, porta, etc.). |
-| `build-dockerfile.sh` | Gera o `Dockerfile` (roda `vite build`, compacta o projeto e embute). Rode sempre que o código mudar. |
+| `Dockerfile` | **Gerado** por `build-dockerfile.sh`. Autocontido (~5 MB): `node:22-alpine` + projeto compactado. |
+| `docker-compose.yml` | Sobe o container na porta `2768`, conectado ao PostgreSQL local. |
+| `.env.example` | Modelo das variáveis (banco, chaves locais, JWT). |
+| `build-dockerfile.sh` | Roda o build, empacota e regenera o `Dockerfile`. |
+
+O servidor HTTP é `server/server.mjs` (no repositório), junto com a API local em
+`server/api/` (`auth.mjs`, `rest.mjs`, `storage.mjs`, `db.mjs`, `jwt.mjs`).
 
 ---
 
-## 2. Como o Dockerfile funciona
+## 2. Como funciona o Dockerfile
 
-```dockerfile
-FROM node:22-alpine
-WORKDIR /app
-COPY <<'PROJECT_B64' /tmp/project.b64
-<projeto.tar.gz em base64>
-PROJECT_B64
-RUN base64 -d /tmp/project.b64 | tar -xz -C /app && rm /tmp/project.b64
-EXPOSE 2768
-CMD ["node", "docker/server.mjs"]
-```
+1. Imagem base `node:22-alpine`.
+2. O projeto compactado (base64) é gravado em blocos de 60 KB e descompactado em `/app`.
+3. `CMD ["node", "server/server.mjs"]` sobe o servidor na porta `2768`:
+   - assets estáticos de `dist/client`;
+   - SSR e server functions de `dist/server`;
+   - API local (`/auth/v1`, `/rest/v1`, `/storage/v1`) → PostgreSQL.
 
-1. Usa a imagem oficial `node:22-alpine` (Node 22, runtime LTS).
-2. O heredoc `COPY` grava o arquivo base64 no container.
-3. O `RUN` decodifica, descompacta o projeto em `/app` e apaga o base64.
-4. `server.mjs` sobe um servidor HTTP na porta `2768`:
-   - `GET /assets/*` e arquivos estáticos → direto de `dist/client` (cache imutável para assets);
-   - qualquer outra rota (`/`, `/login`, `/app`, `/admin`, RPCs das server functions) → handler SSR do TanStack Start em `dist/server/index.js`.
-
-O que vai dentro do pacote: todo o repositório (código, Supabase functions/migrations,
-docs, docker/) **exceto** segredos: `node_modules`, `.git`, `.env`, `.dev.vars`,
-`.wrangler` e o próprio `Dockerfile`. O `dist/` compilado vai incluído.
+Nenhum `npm install` é executado no servidor de destino: as dependências do
+servidor (`pg`, `bcryptjs`) já vão dentro do pacote.
 
 ---
 
-## 3. Requisitos do servidor de destino
+## 3. Requisitos
 
-- Docker 20.10+ com BuildKit (heredoc exige Dockerfile `1.7`, baixado automaticamente com `# syntax=docker/dockerfile:1.7`).
-- Acesso à internet para baixar `node:22-alpine` (ou a imagem já em cache).
-- Porta `2768` liberada no firewall.
-- **Nenhuma dependência de Node no host** — tudo roda dentro do container.
+- Docker 20.10+ (funciona com o builder clássico).
+- Acesso à internet apenas para baixar `node:22-alpine` (ou imagem em cache).
+- Um PostgreSQL local com os dados restaurados (`database/`, porta 5434).
+- Porta `2768` liberada.
 
 ---
 
 ## 4. Importar e rodar em outro servidor
 
-### Opção A — só o Dockerfile (mais simples)
 ```bash
-# 1) copie o Dockerfile para o servidor (scp, USB, git...)
+# 1) copie o Dockerfile
 scp docker/Dockerfile usuario@servidor:/opt/controle-ronda/Dockerfile
 
 # 2) no servidor
 cd /opt/controle-ronda
 docker build -t controle-ronda .
 
-# 3) crie o .env (veja seção 5)
+# 3) crie o .env (seção 5)
 docker run -d --name controle-ronda --restart unless-stopped \
   -p 2768:2768 --env-file .env controle-ronda
 ```
 
-### Opção B — pasta docker/ completa com compose
+Com compose (recomendado, já configura `host.docker.internal` para o banco):
+
 ```bash
 scp -r docker/ usuario@servidor:/opt/controle-ronda/
-cd /opt/controle-ronda/docker
-cp .env.example .env   # edite o .env
+cd /opt/controle-ronda/docker && cp .env.example .env   # edite
 docker compose up -d --build
 ```
 
-Acesse: `http://<ip-do-servidor>:2768`.
+Acesse `http://<ip-do-servidor>:2768`.
 
 ---
 
@@ -90,80 +87,88 @@ Acesse: `http://<ip-do-servidor>:2768`.
 
 | Variável | Obrigatória | Uso |
 |---|---|---|
-| `SUPABASE_URL` | sim | URL da API Supabase |
-| `SUPABASE_PUBLISHABLE_KEY` | sim | Chave pública (anon) usada pelo navegador |
-| `SUPABASE_SERVICE_ROLE_KEY` | sim (área admin) | Chave secreta para operações server-side |
-| `SUPABASE_PROJECT_ID` | não | Identificação do projeto |
-| `EVOLUTION_API_KEY` | não | Integração WhatsApp |
-| `PORT` / `HOST` | não | Padrão `2768` / `0.0.0.0` |
+| `DATABASE_URL` | sim | Conexão do PostgreSQL local (`database/`) |
+| `JWT_SECRET` | sim | Assinatura dos tokens de login e das URLs assinadas |
+| `SUPABASE_SERVICE_ROLE_KEY` | sim | Chave administrativa interna (server functions) |
+| `SUPABASE_PUBLISHABLE_KEY` | sim | Chave pública enviada pelo frontend (`local-anon-key`) |
+| `SUPABASE_URL` | no | `http://127.0.0.1:2768` (API do próprio container) |
+| `STORAGE_DIR` | no | Pasta das fotos (padrão `/app/storage-data`) |
+| `PORT` / `HOST` | no | Padrão `2768` / `0.0.0.0` |
 
-> A chave `service_role` dá acesso total ao banco: coloque-a apenas no `.env` do
-> servidor (permissão `chmod 600`) ou em um cofre de segredos. Ela nunca vai para o
-> navegador nem para o Git.
+Gere as chaves:
 
----
-
-## 6. APIs do projeto (o que o container consome)
-
-### 6.1 Supabase (backend do app) — `https://rdmbayprbfqbjhfqcasp.supabase.co`
-| API | Endpoint | Usada por |
-|---|---|---|
-| Auth (GoTrue) | `/auth/v1/token`, `/auth/v1/user`, `/auth/v1/logout` | Login/sessão (JWT no `localStorage`) |
-| REST (PostgREST) | `/rest/v1/<tabela>` | `profiles`, `setores`, `user_roles`, `registros_ponto`, `contratos`, `equipamentos`, `ordens_servico`, `assinaturas`, `comprovantes_entrega`, `email_logs`, `notas` |
-| Storage | `/storage/v1/object/<bucket>/<path>` | Buckets `fotos_ponto` (privado), `avatars`, `relatorios`, `assinaturas`, `comprovantes` |
-| Edge Functions | `/functions/v1/health` · `/functions/v1/send-daily-report` · `/functions/v1/send-monthly-report` | Relatórios e health-check |
-
-### 6.2 Resend (e-mail) — `https://api.resend.com/emails`
-Chamada **de dentro das Edge Functions do Supabase** (não do container), com a
-`RESEND_API_KEY` configurada nos secrets do projeto Supabase.
-Remetente: `BA Elétrica <relatorio@baeletrica.com.br>`; domínio `baeletrica.com.br` verificado.
-
-### 6.3 Server functions internas (rodam dentro deste container)
-RPC same-origin do TanStack Start, protegidas por `Bearer` token do Supabase:
-`adminCreateUser`, `adminUpdateUser`, `adminDeleteUser`, `adminUpdateSetor`,
-`adminSetUserRole`, `syncCurrentUserAccess`, `resolveLoginEmail`, `sendTestReport`.
-Regras: setor obrigatório; gestores só usam `CD - GUARDAS`/`LOJA - GUARDAS`;
-somente `suporte04@baeletrica.com.br` promove administradores.
-
-### 6.4 Google Apps Script (fallback)
-Web App `/exec` chamado pela Edge Function diária caso o Resend falhe.
+```bash
+openssl rand -hex 32   # JWT_SECRET
+openssl rand -hex 24   # SUPABASE_SERVICE_ROLE_KEY
+```
 
 ---
 
-## 7. Quem recebe os e-mails
+## 6. APIs do projeto
 
-Somente usuários com papel **admin** **e** setor cujo nome contém **GESTOR**
-(`GESTOR`, `GESTOR - CD`, `GESTOR - LOJA`). Hoje: 6 destinatários.
-Vigilantes de `CD - GUARDAS` / `LOJA - GUARDAS` não recebem, e administradores
-fora de setor GESTOR (ex.: Marcelo Fonseca, em CD - GUARDAS) também não.
+### 6.1 API local (dentro do container) — implementada em `server/api/`
+| Rota | Descrição |
+|---|---|
+| `POST /auth/v1/token?grant_type=password` | Login (bcrypt sobre `auth.users.encrypted_password`, JWT HS256) |
+| `POST /auth/v1/token?grant_type=refresh_token` | Renovação da sessão |
+| `GET /auth/v1/user` | Usuário do token |
+| `POST /auth/v1/logout` | Logout |
+| `POST /auth/v1/signup` | Cadastro |
+| `GET/POST/PUT/DELETE /auth/v1/admin/users[/:id]` | Administração de usuários (service key) |
+| `GET/POST/PATCH/DELETE /rest/v1/<tabela>` | Consultas e gravações com filtros PostgREST (`eq`, `gte`, `lte`, `in`, `order`, `limit`, `range`, `on_conflict`, upsert…) executadas com **RLS** |
+| `POST /storage/v1/object/<bucket>/<path>` | Upload de arquivo |
+| `POST /storage/v1/object/sign/<bucket>/<path>` | URL assinada (`expiresIn`) |
+| `GET /storage/v1/object/sign/<bucket>/<path>?token=` | Download assinado |
+| `DELETE /storage/v1/object/<bucket>` | Remoção (`prefixes`) |
+| `GET /_health` | Health check |
 
-Horários (Manaus, UTC‑4): **07:00** relatório CD, **07:05** LOJA, **06:59** teste e
-**08:00** mensal (dia 1). A ronda aberta é encerrada automaticamente às **07:00**.
+Autenticação: `apikey` + `Authorization: Bearer <jwt>`; a chave de serviço
+(`SUPABASE_SERVICE_ROLE_KEY`) executa operações administrativas.
+
+### 6.2 PostgreSQL local
+`127.0.0.1:5434` (container `controle-ronda-db`), banco `inventario_db`.
+Schema em [`../database/schema.sql`](../database/schema.sql).
+
+### 6.3 Serviços externos
+Ainda necessários apenas para os relatórios por e-mail das Edge Functions
+(`functions/`): Resend (`api.resend.com/emails`) e o fallback Google Apps Script.
+Tudo o mais é local.
 
 ---
 
-## 8. Regerar o Dockerfile após mudanças no código
+## 7. Quem recebe os relatórios
+
+Somente administradores em setores cujo nome contém **GESTOR**: hoje 6 pessoas
+(`benjaminmarcos215@gmail.com`, `suporte@`, `edsonfarias@`, `suporte02@`,
+`ricardogomes@`, `suporte04@`). Marcelo Fonseca (admin em CD - GUARDAS) não recebe.
+Horários (Manaus, UTC‑4): 07:00 CD, 07:05 LOJA, 06:59 teste, 08:00 mensal (dia 1).
+
+---
+
+## 8. Regerar o Dockerfile após mudanças
 
 ```bash
 cd docker
-./build-dockerfile.sh      # npm build + empacota + regenera docker/Dockerfile
+./build-dockerfile.sh
 docker build -t controle-ronda .
 docker run --rm -p 2768:2768 --env-file .env controle-ronda
 ```
 
-O script exclui automaticamente segredos (`/.env`, `/.dev.vars`) do pacote.
+Segredos (`/.env`, `/.dev.vars`) são excluídos automaticamente do pacote.
 
 ---
 
-## 9. Testes recomendados após subir
+## 9. Testes após subir
 
 ```bash
-curl -I http://localhost:2768/           # 200 text/html
-curl -I http://localhost:2768/login      # 200 text/html
-curl -I http://localhost:2768/logo.png   # 200 image/png
-docker logs -f controle-ronda           # sem erros de Supabase
+curl -I http://localhost:2768/            # 200 text/html
+curl -I http://localhost:2768/login       # 200 text/html
+curl -I http://localhost:2768/logo.png    # 200 image/png
+curl http://localhost:2768/_health        # {"ok":true,...}
+docker logs -f controle-ronda
 ```
-Abra `http://<servidor>:2768`, faça login e valide uma ronda com foto.
+
+Depois, abra o site, faça login e valide uma ronda com foto.
 
 ---
 
@@ -171,18 +176,8 @@ Abra `http://<servidor>:2768`, faça login e valide uma ronda com foto.
 
 | Sintoma | Causa / solução |
 |---|---|
-| `Missing Supabase environment variable` | `.env` não carregado: use `--env-file .env` ou `env_file` no compose |
-| Tela branca / assets 404 | Imagem construída sem o `dist/` — regenere com `build-dockerfile.sh` |
-| `no matching manifest for linux/arm64` | A imagem base é multiarch; use `--platform linux/amd64` se necessário |
-| Login falha | Projeto Supabase pausado (plano free) ou chave pública errada |
-| E-mail não chega | `RESEND_API_KEY` ausente/ inválida nos secrets do Supabase ou domínio não verificado |
-
----
-
-## 11. Observação sobre a migração completa
-
-Este container hospeda **a aplicação web** (frontend + SSR + server functions).
-O **banco, autenticação, storage e Edge Functions continuam no Supabase** até a
-migração final. O backup completo do banco e das fotos está em
-`/home/transobra/backups/controle-ronda-final/` (com `restore.sh`) e poderá ser
-restaurado em um PostgreSQL local quando o app for adaptado para rodar 100% offline.
+| `ECONNREFUSED 5434` | PostgreSQL local não está rodando (`database/docker-compose.yml up -d`) |
+| `password authentication failed` | `DATABASE_URL` com senha diferente de `database/.env` |
+| Login inválido | `JWT_SECRET` diferente entre reinícios ou senha errada |
+| Assets 404 / tela branca | Regenerar com `build-dockerfile.sh` |
+| Foto não abre | `STORAGE_DIR` sem os arquivos/volume |

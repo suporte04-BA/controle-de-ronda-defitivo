@@ -62,8 +62,10 @@ psql "postgresql://postgres:<senha>@192.168.0.94:5434/inventario_db"
 
 - O schema `auth` e `storage` são **de compatibilidade** (recriados localmente para
   as políticas RLS e dados importados), não são os serviços do Supabase.
-- A aplicação web em `192.168.0.94:2768` ainda usa a API do Supabase para Auth,
-  Storage e Edge Functions enquanto essa camada não é migrada; o banco local já
-  contém todos os dados e é a referência para a migração.
+- A aplicação web em `192.168.0.94:2768` roda 100% local: frontend/SSR + API local
+  (`server/api/`) consultando este banco. As Edge Functions de relatório por
+  e-mail (`functions/`) ainda dependem do Supabase até serem portadas.
+- Papéis `anon` e `authenticated` recebem grants nas tabelas; o controle de acesso
+  é feito pelas **31 políticas RLS** exportadas do projeto original.
 - `pg_cron` e `pg_net` não rodam neste banco local por padrão (eram serviços do
   Supabase); os agendamentos estão em `migrations/` apenas como histórico.

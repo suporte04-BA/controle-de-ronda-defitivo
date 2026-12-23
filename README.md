@@ -49,10 +49,10 @@ armazenada no Supabase Storage (bucket privado `fotos_ponto`).
 |---|---|
 | UI | React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Radix), lucide-react, Recharts |
 | App/SSR | TanStack Start + TanStack Router, Vite 7 |
-| Hospedagem web | Cloudflare Workers (`@cloudflare/vite-plugin`) ou **Node 22+/Docker** (`docker/server.mjs`) |
+| Hospedagem web | **Node 22+/Docker** (`server/server.mjs`, pasta [`docker/`](./docker/README.md)); Cloudflare Workers apenas como legado |
 | Banco de dados | **PostgreSQL 17 local** em `127.0.0.1:5434` (`inventario_db`, container `controle-ronda-db`) — ver [`database/`](./database/README.md) |
-| Auth/Storage (em transição) | Supabase (GoTrue, Storage, PostgREST) até a migração da camada de autenticação |
-| Relatórios | Edge Functions Deno (`send-daily-report`, `send-monthly-report`, `health`) + `pg_cron` |
+| API (auth/dados/storage) | **API local** em Node (`server/api/`): JWT + bcrypt, REST com RLS e storage em disco |
+| Relatórios | Edge Functions Deno (`functions/`) + `pg_cron` — ainda hospedadas no Supabase até a portabilidade |
 | E-mail | Resend (`relatorio@baeletrica.com.br`, domínio `baeletrica.com.br` verificado) |
 | PDF | `pdf-lib` (gerado na Edge Function e no painel) |
 | Agendador legado | Google Apps Script (fallback do e-mail diário) |
@@ -91,20 +91,19 @@ BA Elétrica — Relatório de Ronda — Geral (CD + LOJA)
 
 ## 4. APIs utilizadas
 
-### Supabase (`https://rdmbayprbfqbjhfqcasp.supabase.co`)
+### API local (mesmo servidor, `server/api/`)
 | Serviço | Caminho | Uso |
 |---|---|---|
-| Auth | `/auth/v1/*` | Login, sessão, JWT |
-| REST (PostgREST) | `/rest/v1/profiles`, `/setores`, `/user_roles`, `/registros_ponto`, `/contratos`, `/equipamentos`, `/ordens_servico`, `/assinaturas`, `/comprovantes_entrega`, `/email_logs`, `/notas` | CRUD com RLS |
-| Storage | `/storage/v1/object/{fotos_ponto,avatars,relatorios,assinaturas,comprovantes}` | Fotos e anexos |
-| Edge Functions | `/functions/v1/health`, `/send-daily-report`, `/send-monthly-report` | Relatórios |
+| Auth local | `/auth/v1/*` | Login (bcrypt), JWT, sessão, administração de usuários |
+| REST local | `/rest/v1/<tabela>` | CRUD com RLS do PostgreSQL (`profiles`, `setores`, `user_roles`, `registros_ponto`, `contratos`, `equipamentos`, `ordens_servico`, `assinaturas`, `comprovantes_entrega`, `email_logs`, `notas`) |
+| Storage local | `/storage/v1/object/*` | Fotos `fotos_ponto`, avatares e anexos (URLs assinadas) |
+| Health | `/_health` | Verificação de saúde |
 
-### Serviços externos
+### Serviços externos (apenas relatórios por e-mail, ainda no Supabase)
 | API | Endpoint | Uso |
 |---|---|---|
 | Resend | `POST https://api.resend.com/emails` | Envio dos relatórios |
 | Google Apps Script | Web App `…/exec` | Fallback do relatório diário |
-| Cloudflare Workers | `controle-ronda.suporte04.workers.dev` | Hospedagem atual do front/SSR |
 
 ### Endpoints internos (server functions do TanStack Start)
 RPC same-origin consumidos pelo frontend: `adminCreateUser`, `adminUpdateUser`,
@@ -114,7 +113,7 @@ RPC same-origin consumidos pelo frontend: `adminCreateUser`, `adminUpdateUser`,
 
 ---
 
-## 5. Modelo de dados (Supabase `public`)
+## 5. Modelo de dados (PostgreSQL local `public`)
 
 | Tabela | Conteúdo (23/12/2026) |
 |---|---|
@@ -135,14 +134,13 @@ Migrações em [`database/migrations/`](./database/migrations).
 
 | Variável | Onde | Descrição |
 |---|---|---|
-| `SUPABASE_URL` | Worker/container | URL do projeto Supabase |
-| `SUPABASE_PUBLISHABLE_KEY` | Worker/container | Chave pública (anon) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Secret** Worker/container | Acesso administrativo (bypassa RLS) |
-| `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` | Build | Injetadas no bundle do cliente |
-| `EVOLUTION_API_KEY` | **Secret** Worker | Integração WhatsApp |
-| `RESEND_API_KEY` | Supabase Edge Functions | Envio de e-mail |
-
----
+| `DATABASE_URL` | Servidor | Conexão do PostgreSQL local |
+| `JWT_SECRET` | **Secret** servidor | Assinatura dos tokens de login |
+| `SUPABASE_URL` | Servidor | URL da API local (`http://127.0.0.1:2768`) |
+| `SUPABASE_PUBLISHABLE_KEY` | Build/servidor | Chave pública (`local-anon-key`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Secret** servidor | Chave administrativa interna |
+| `STORAGE_DIR` | Servidor | Pasta das fotos em disco |
+| `RESEND_API_KEY` | Edge Functions | Envio de e-mail (relatórios) |
 
 ## 7. Desenvolvimento
 

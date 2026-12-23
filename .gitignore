@@ -124,3 +124,5 @@ data/
 supabase/.temp/
 *.jar
 *.pdf
+# Dependencias do servidor local (incluidas no Dockerfile, nao versionadas)
+server/node_modules

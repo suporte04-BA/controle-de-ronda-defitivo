@@ -1,0 +1,9 @@
+{
+  "name": "controle-ronda-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "pg": "^8.13.1"
+  }
+}

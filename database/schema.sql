@@ -1,7 +1,8 @@
 -- =============================================================================
 -- Schema de referencia do banco local do Controle de Ronda (PostgreSQL 17)
 -- Gerado por pg_dump --schema-only a partir do banco inventario_db em 2026-12-23.
--- Inclui: public (app + RLS), auth/storage de compatibilidade e a view rondas_status.
+-- Inclui: public (app + RLS), auth/storage de compatibilidade, view rondas_status,
+-- funcoes auth.uid()/auth.role() locais e grants dos papeis anon/authenticated.
 -- Dados NAO fazem parte deste arquivo (ver README.md - restore via backup privado).
 -- =============================================================================
 
@@ -9,7 +10,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict sjCAFfUKXYDyDKUXBtKhD6YSGe1GdiUA9MxRFxSuqOe9XRxMHIXr0pNv07znFZA
+\restrict sj6pO8KjcZqGy0kIfHuetxaqBAx1eMDMZgRz5qivbgKn8i4N4L5eUS3vNYAa5gx
 
 -- Dumped from database version 17.12
 -- Dumped by pg_dump version 17.12
@@ -70,13 +71,31 @@ CREATE TYPE public.tipo_acao_ponto AS ENUM (
 
 
 --
+-- Name: role(); Type: FUNCTION; Schema: auth; Owner: -
+--
+
+CREATE FUNCTION auth.role() RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT coalesce(
+    nullif(current_setting('request.jwt.claims', true), '')::json->>'role',
+    current_setting('request.jwt.claim.role', true),
+    current_user
+  )
+$$;
+
+
+--
 -- Name: uid(); Type: FUNCTION; Schema: auth; Owner: -
 --
 
 CREATE FUNCTION auth.uid() RETURNS uuid
     LANGUAGE sql STABLE
     AS $$
-  SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid
+  SELECT NULLIF(coalesce(
+    nullif(current_setting('request.jwt.claims', true), '')::json->>'sub',
+    current_setting('request.jwt.claim.sub', true)
+  ), '')::uuid
 $$;
 
 
@@ -1334,5 +1353,5 @@ ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
 -- PostgreSQL database dump complete
 --
 
-\unrestrict sjCAFfUKXYDyDKUXBtKhD6YSGe1GdiUA9MxRFxSuqOe9XRxMHIXr0pNv07znFZA
+\unrestrict sj6pO8KjcZqGy0kIfHuetxaqBAx1eMDMZgRz5qivbgKn8i4N4L5eUS3vNYAa5gx
 

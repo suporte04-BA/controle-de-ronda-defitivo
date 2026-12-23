@@ -1,20 +1,24 @@
-// Servidor Node do Controle de Ronda (sem Cloudflare).
-// Serve os assets estáticos de dist/client e delega o resto (SSR + server functions)
-// ao handler fetch gerado por `vite build` em dist/server/index.js.
+// Servidor Node do Controle de Ronda (100% local, sem Supabase/Cloudflare).
+// - Serve dist/client (assets) e dist/server (SSR + server functions)
+// - Monta a API local em /auth/v1, /rest/v1 e /storage/v1 (PostgreSQL local)
+import "./env.mjs";
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { isApiPath, handleApi } from "./api/index.mjs";
+
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const CLIENT_DIR = join(ROOT, "dist", "client");
 const PORT = Number(process.env.PORT || 2768);
 const HOST = process.env.HOST || "0.0.0.0";
+const MAX_BODY = 100 * 1024 * 1024;
 
 const entryModule = await import(join(ROOT, "dist", "server", "index.js"));
 const entry = entryModule.default ?? entryModule;
-const handler = typeof entry.fetch === "function" ? entry : entry.default;
-if (!handler || typeof handler.fetch !== "function") {
+const app = typeof entry.fetch === "function" ? entry : entry.default;
+if (!app || typeof app.fetch !== "function") {
   throw new Error("Handler SSR não encontrado em dist/server/index.js");
 }
 
@@ -53,9 +57,57 @@ async function staticFile(pathname) {
   }
 }
 
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error("payload too large"));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+    if (url.pathname === "/_health") {
+      res.writeHead(200, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ ok: true, timestamp: new Date().toISOString() }));
+    }
+
+    if (isApiPath(url.pathname)) {
+      const raw = req.method === "GET" || req.method === "HEAD" ? Buffer.alloc(0) : await readBody(req);
+      const ct = String(req.headers["content-type"] || "");
+      if (raw.length && ct.includes("application/json")) {
+        try {
+          req.bodyJson = JSON.parse(raw.toString("utf8"));
+        } catch {
+          res.writeHead(400, { "content-type": "application/json" });
+          return res.end(JSON.stringify({ message: "invalid JSON body" }));
+        }
+      }
+      return await handleApi(req, res, url, raw);
+    }
+
+    if (url.pathname.startsWith("/functions/v1/")) {
+      res.writeHead(501, { "content-type": "application/json; charset=utf-8" });
+      return res.end(
+        JSON.stringify({
+          ok: false,
+          error:
+            "Edge Function não disponível no servidor local. Os relatórios por e-mail seguem no Supabase até a portabilidade.",
+        }),
+      );
+    }
 
     if (req.method === "GET" || req.method === "HEAD") {
       const file = await staticFile(url.pathname);
@@ -67,8 +119,7 @@ const server = http.createServer(async (req, res) => {
             : "no-cache",
           "content-length": file.data.length,
         });
-        res.end(req.method === "HEAD" ? undefined : file.data);
-        return;
+        return res.end(req.method === "HEAD" ? undefined : file.data);
       }
     }
 
@@ -85,7 +136,7 @@ const server = http.createServer(async (req, res) => {
       duplex: hasBody ? "half" : undefined,
     });
 
-    const response = await handler.fetch(request, process.env, {});
+    const response = await app.fetch(request, process.env, {});
     const outHeaders = {};
     response.headers.forEach((v, k) => {
       outHeaders[k] = v;
@@ -101,7 +152,7 @@ const server = http.createServer(async (req, res) => {
     }
     res.end();
   } catch (err) {
-    console.error("[node-server]", err);
+    console.error("[server]", err);
     if (!res.headersSent) res.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
     res.end("Erro interno");
   }

@@ -14,9 +14,21 @@ services:
       PORT: 2768
       HOST: 0.0.0.0
       NODE_ENV: production
+      # API local (mesmo container) consumida pelo SSR
+      SUPABASE_URL: http://127.0.0.1:2768
+      # Enxerga o PostgreSQL publicado pelo container do banco (database/)
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@host.docker.internal:5434/inventario_db
+      STORAGE_DIR: /app/storage-data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - controle-ronda-storage:/app/storage-data
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2768/", "--timeout=5"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2768/_health", "--timeout=5"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 20s
+
+volumes:
+  controle-ronda-storage:
