@@ -1,0 +1,22 @@
+services:
+  controle-ronda:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: controle-ronda:latest
+    container_name: controle-ronda
+    restart: unless-stopped
+    ports:
+      - "2768:2768"
+    env_file:
+      - .env
+    environment:
+      PORT: 2768
+      HOST: 0.0.0.0
+      NODE_ENV: production
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:2768/", "--timeout=5"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
