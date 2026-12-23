@@ -108,7 +108,7 @@ Assim o repositório definitivo contém **a última versão do código (HEAD)** 
 - `src/server.ts`: entry customizado que normaliza erros SSR 500 (h3) e define
   `Cache-Control: no-store` em HTML.
 
-### Schema (de `src/integrations/supabase/types.ts` + `supabase/migrations/`)
+### Schema (de `src/integrations/supabase/types.ts` + `database/migrations/` + `database/schema.sql`)
 Tabelas em `public`: `profiles`, `setores`, `user_roles`, `registros_ponto`.
 Enums: `app_role` (`admin`, `user`), `tipo_acao_ponto` (`check_in`, `meio1`…`meio8`,
 `check_out_1`, `check_out_2`). Função SQL: `has_role(_role, _user_id)`.
@@ -116,7 +116,7 @@ Storage: bucket `fotos_ponto` (URLs assinadas via `src/lib/storage.ts`).
 Migrações incluem RLS, Security Advisor fixes (20260818*), `pg_cron` para relatórios
 (20260715*, 20260728*, 20260729*), foto de perfil (20260612*) e observações de meio de ronda (20260715*).
 
-### Edge Functions (`supabase/functions/`)
+### Edge Functions (`functions/`, antes em `supabase/functions/`)
 - `health/index.ts` — health check usado pelo keep-alive diário.
 - `send-daily-report/index.ts` (~48 KB) — relatório PDF diário com fotos, envio por e-mail;
   usa `DASHBOARD_URL = https://controle-ronda.suporte04.workers.dev` para `/logo.png` e CORS.
@@ -183,7 +183,7 @@ Revisão profunda de cadastro, setores, relatório de ronda, encerramento e dest
 | Destinatários | Diário: admins em setores `GESTOR*` (6); Mensal: excluía e-mail não corporativo (5, faltava Benjamin Marcos) | **Ambos alinhados**: 6 admins em setores `GESTOR*` (`benjaminmarcos215@gmail.com`, `suporte@`, `edsonfarias@`, `suporte02@`, `ricardogomes@`, `suporte04@`) |
 | TypeScript / build | 5 erros `tsc --noEmit` | **`tsc --noEmit` e `vite build` limpos** |
 
-Migration aplicada: `supabase/migrations/20261223120000_gestor_setores_e_rondas.sql`
+Migration aplicada: `database/migrations/20261223120000_gestor_setores_e_rondas.sql`
 (também incluída no backup local como `sql/08-regras-gestor-rondas.sql`).
 
 **Teste final:** `send-daily-report` v67 disparado em 23/12/2026 15:17 UTC,

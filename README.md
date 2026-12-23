@@ -50,7 +50,8 @@ armazenada no Supabase Storage (bucket privado `fotos_ponto`).
 | UI | React 19, TypeScript, Tailwind CSS 4, shadcn/ui (Radix), lucide-react, Recharts |
 | App/SSR | TanStack Start + TanStack Router, Vite 7 |
 | Hospedagem web | Cloudflare Workers (`@cloudflare/vite-plugin`) ou **Node 22+/Docker** (`docker/server.mjs`) |
-| Banco/Auth/Storage | Supabase (PostgreSQL 17, GoTrue, Storage, PostgREST) |
+| Banco de dados | **PostgreSQL 17 local** em `127.0.0.1:5434` (`inventario_db`, container `controle-ronda-db`) — ver [`database/`](./database/README.md) |
+| Auth/Storage (em transição) | Supabase (GoTrue, Storage, PostgREST) até a migração da camada de autenticação |
 | Relatórios | Edge Functions Deno (`send-daily-report`, `send-monthly-report`, `health`) + `pg_cron` |
 | E-mail | Resend (`relatorio@baeletrica.com.br`, domínio `baeletrica.com.br` verificado) |
 | PDF | `pdf-lib` (gerado na Edge Function e no painel) |
@@ -126,7 +127,7 @@ RPC same-origin consumidos pelo frontend: `adminCreateUser`, `adminUpdateUser`,
 
 Enums: `app_role` (`admin`,`user`), `tipo_acao_ponto`
 (`check_in`,`meio1..meio8`,`check_out_1`,`check_out_2`). Função SQL `has_role`.
-Migrações em [`supabase/migrations/`](./supabase/migrations).
+Migrações em [`database/migrations/`](./database/migrations).
 
 ---
 
@@ -191,12 +192,16 @@ aberta) e o período do relatório diário cobre **ontem 07:00 → hoje 06:59 (M
 
 ---
 
-## 10. Backup e migração de dados
+## 10. Banco local e migração de dados
+
+O banco deixou de ser o Supabase: todos os dados foram restaurados no
+**PostgreSQL 17 local** (`127.0.0.1:5434`, `inventario_db`) em 23/12/2026.
+A referência do schema está em [`database/schema.sql`](./database/schema.sql) e o
+procedimento de restauração em [`database/restore.sh`](./database/restore.sh).
 
 Backup completo verificado (dados + 6.418 arquivos de Storage) em
 `/home/transobra/backups/controle-ronda-final/` (fora do repositório, por conter
-dados pessoais). Inclui `restore.sh`, SQL, JSON/CSV e checksums.
-Detalhes no `README_BACKUP.md` do backup.
+dados pessoais). Inclui SQL, JSON/CSV e checksums. Detalhes no `README_BACKUP.md`.
 
 ---
 
@@ -204,7 +209,8 @@ Detalhes no `README_BACKUP.md` do backup.
 
 ```
 src/                        App ativo (rotas, componentes, libs, integração Supabase)
-supabase/                   Migrações, Edge Functions e config
+database/                   Schema de referência, migrations e docker do PostgreSQL local
+functions/                  Edge Functions (relatórios) movidas para o futuro runtime local
 docker/                     Dockerfile autocontido, compose, .env.example e README
 public/logo.png             Logo servida em /logo.png
 wrangler.toml               Config de entrada do plugin Cloudflare/Vite (legado)
